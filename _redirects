@@ -1,3 +1,6 @@
 # Netlify Redirects file
-# Redirect all 404s to homepage or custom section
+/privacy    /privacy.html   200
+/terms      /terms.html     200
+
+# Redirect all 404s to homepage
 /*    /index.html   200
