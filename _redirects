@@ -1,0 +1,3 @@
+# Netlify Redirects file
+# Redirect all 404s to homepage or custom section
+/*    /index.html   200

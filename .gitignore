@@ -1,0 +1,6 @@
+# macOS
+.DS_Store
+
+# Local deployment bundle & Netlify local state
+website-deploy.zip
+.netlify/
