@@ -789,7 +789,7 @@ function renderSuccessScreen(formData, refCode) {
         </p>
 
         <div style="display: flex; justify-content: center; gap: 1rem;">
-          <button class="btn btn-primary btn-sm" onclick="closeBookingModal()">
+          <button type="button" class="btn btn-primary btn-sm" onclick="closeBookingModal()">
             Done
           </button>
         </div>
