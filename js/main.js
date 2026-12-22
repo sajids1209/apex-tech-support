@@ -286,6 +286,8 @@ function initPricingAndEstimator() {
     updateEstimatorServiceOptions();
     calculateEstimate();
   });
+  estService?.addEventListener('change', calculateEstimate);
+  estSpeed?.addEventListener('change', calculateEstimate);
 
   const bookEstBtn = document.getElementById('bookEstBtn');
   if (bookEstBtn) {
@@ -293,6 +295,9 @@ function initPricingAndEstimator() {
       e.preventDefault();
       const sVal = estService ? estService.value : 'tuneup';
       const sText = estService ? estService.options[estService.selectedIndex].text.split('(')[0].trim() : 'Custom Setup';
+      const estPrice = estOutputPrice ? estOutputPrice.textContent.trim() : '';
+      const isRush = estSpeed && estSpeed.value === 'rush';
+      const estimateSummary = `${sText}${isRush ? ' — Priority Rush' : ''}${estPrice ? ` (Est. ${estPrice})` : ''}`;
 
       let category = 'remote';
       if (sVal === 'ssd_upgrade' || sVal === 'lenovo_battery') {
@@ -301,7 +306,7 @@ function initPricingAndEstimator() {
         category = 'business';
       }
 
-      openBookingModalWithService(category, sText);
+      openBookingModalWithService(category, estimateSummary);
 
       const deviceSelect = document.getElementById('modalDeviceType');
       if (deviceSelect && estDevice) {
@@ -564,6 +569,14 @@ function openBookingModalWithService(serviceType, details, startAtStep = 1) {
   if (modalProgressBar) modalProgressBar.style.display = 'flex';
   if (modalFooter) modalFooter.style.display = 'flex';
 
+  const nextBtn = document.getElementById('modalNextBtn');
+  if (nextBtn) nextBtn.disabled = false;
+
+  const selectedPlanInput = document.getElementById('selectedPlanInput');
+  if (selectedPlanInput) {
+    selectedPlanInput.value = details || '';
+  }
+
   if (serviceType) {
     const card = modal.querySelector(`.modal-option-card[data-service="${serviceType}"]`);
     if (card) {
@@ -672,6 +685,15 @@ function validateStep(step) {
   return true;
 }
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function submitBookingForm() {
   const form = document.getElementById('apexBookingForm');
   if (!form) return;
@@ -682,7 +704,12 @@ function submitBookingForm() {
     submitBtn.textContent = 'Submitting Request...';
   }
 
+  const refCode = 'APX-' + Math.floor(100000 + Math.random() * 900000);
+  const refInput = document.getElementById('referenceCodeInput');
+  if (refInput) refInput.value = refCode;
+
   const formData = new FormData(form);
+  const isLocalPreview = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 
   // Encode for Netlify Form handling
   fetch('/', {
@@ -690,28 +717,39 @@ function submitBookingForm() {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(formData).toString()
   })
-  .then(() => {
-    renderSuccessScreen(formData);
+  .then((response) => {
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    renderSuccessScreen(formData, refCode);
   })
   .catch((err) => {
     console.warn('Form submission notice:', err);
-    // Fallback display success for client-side demo
-    renderSuccessScreen(formData);
+    if (isLocalPreview) {
+      // Allow testing the confirmation screen on local static server
+      renderSuccessScreen(formData, refCode);
+      return;
+    }
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Submit Availability Request';
+    }
+    showToast('Could not submit your request. Please check your connection and try again.', 'warning');
   });
 }
 
-function renderSuccessScreen(formData) {
+function renderSuccessScreen(formData, refCode) {
   const modalBody = document.querySelector('.modal-body');
   const modalFooter = document.querySelector('.modal-footer');
   const modalProgressBar = document.querySelector('.modal-progress-bar');
-  const refCode = 'APX-' + Math.floor(100000 + Math.random() * 900000);
+  const safeRefCode = escapeHtml(refCode || ('APX-' + Math.floor(100000 + Math.random() * 900000)));
 
-  const clientName = formData.get('name') || 'Valued Client';
-  const clientEmail = formData.get('email') || '';
-  const clientPhone = formData.get('phone') || '';
-  const date = formData.get('appointment_date') || 'Selected Date';
-  const time = formData.get('time_slot') || 'Selected Window';
-  const service = formData.get('service_type') || 'Tech Support';
+  const clientName = escapeHtml(formData.get('name') || 'Valued Client');
+  const clientEmail = escapeHtml(formData.get('email') || '');
+  const clientPhone = escapeHtml(formData.get('phone') || '');
+  const date = escapeHtml(formData.get('appointment_date') || 'Selected Date');
+  const time = escapeHtml(formData.get('time_slot') || 'Selected Window');
+  const service = escapeHtml(formData.get('service_type') || 'Tech Support');
 
   if (modalProgressBar) modalProgressBar.style.display = 'none';
   if (modalFooter) modalFooter.style.display = 'none';
@@ -730,7 +768,7 @@ function renderSuccessScreen(formData) {
         <div style="background: var(--bg-card); border: 1px solid var(--border-card); border-radius: var(--radius-lg); padding: 1.5rem; text-align: left; margin-bottom: 1.5rem;">
           <div style="display: flex; justify-content: space-between; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.5rem;">
             <span style="color: var(--text-muted); font-size: 0.85rem;">Reference Code</span>
-            <span style="font-family: var(--font-mono); font-weight: 700; color: var(--cyan-400);">${refCode}</span>
+            <span style="font-family: var(--font-mono); font-weight: 700; color: var(--cyan-400);">${safeRefCode}</span>
           </div>
           <div style="display: flex; justify-content: space-between; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.5rem;">
             <span style="color: var(--text-muted); font-size: 0.85rem;">Status</span>
